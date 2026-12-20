@@ -46,6 +46,30 @@ export class Renderer {
     for (const isl of world.islands) {
       const p = projectSimple(camera, isl.x, isl.h * 0.4, isl.z, W, H);
       if (!p || p.depth > 2200) continue;
+      if (isl.mapLand) {
+        // top-down island: sand rim + green interior + tree dots (map view only)
+        const w = isl.w * p.scale * 0.05;
+        const h = isl.h * p.scale * 0.05;
+        const rw = Math.max(2, w / 2), rh = Math.max(2, h / 2);
+        ctx.fillStyle = '#d8c9a3'; // sand rim
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = shade('#7ec850', 0.85); // green interior
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(1, rw - Math.max(1, w * 0.06)), Math.max(1, rh - Math.max(1, h * 0.06)), 0, 0, Math.PI * 2); ctx.fill();
+        // deterministic tree dots inside the interior
+        const n = Math.min(14, Math.floor(w / 14));
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + isl.layer * 6;
+          const rr = (w / 2 - Math.max(2, w * 0.1)) * (0.3 + 0.55 * ((i * 7919 % 100) / 100));
+          const tx = p.x + Math.cos(a) * rr;
+          const ty = p.y + Math.sin(a) * rr * (h / w);
+          const tr = Math.max(1.5, w * 0.035);
+          ctx.fillStyle = '#2b7a5c';
+          ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.beginPath(); ctx.arc(tx - tr * 0.3, ty - tr * 0.3, tr * 0.45, 0, Math.PI * 2); ctx.fill();
+        }
+        continue;
+      }
       const w = isl.w * p.scale * 0.02;
       const h = isl.h * p.scale * 0.02;
       ctx.fillStyle = shade(palette.mid, 0.6 + isl.layer * 0.4);
@@ -94,14 +118,14 @@ export class Renderer {
     rg2.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg2;
     ctx.fillRect(0, horizonY, W, H * 0.12);
-    // animated sine-wave foam lines, denser near the camera
-    ctx.lineWidth = 2;
-    for (let row = 0; row < 22; row++) {
-      const zRow = 8 + row * row * 1.6;
+    // animated sine-wave foam lines, denser near the camera (kept subtle: fewer rows, lower alpha)
+    ctx.lineWidth = 1.5;
+    for (let row = 0; row < 11; row++) {
+      const zRow = 8 + row * row * 2.4;
       const yBase = horizonY + (H - horizonY) * (1 - Math.exp(-zRow / 260));
       if (yBase > H + 20) break;
       const amp = 2 + row * 0.5;
-      ctx.strokeStyle = `rgba(${hexRgb(palette.foam)},${0.2 + 0.35 * (1 - row / 22)})`;
+      ctx.strokeStyle = `rgba(${hexRgb(palette.foam)},${0.1 + 0.18 * (1 - row / 11)})`;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 14) {
         const yy = yBase + Math.sin(x * 0.02 + time * 2.2 + row * 1.7) * amp;
@@ -258,6 +282,30 @@ export class Renderer {
         ctx.lineTo(p.x + s * 0.6, p.y - s * 0.6);
         ctx.closePath();
         ctx.fill();
+      } else if (o.kind === 'dock') {
+        // wooden dock platform on pilings
+        const w = o.r * p.scale, d = o.h * p.scale;
+        ctx.fillStyle = '#7a5c3e';
+        ctx.fillRect(p.x - w / 2, p.y - d, w, d);
+        ctx.fillStyle = '#5c4530';
+        for (let i = 0; i < 5; i++) {
+          const px = p.x - w / 2 + (i + 0.5) * (w / 5);
+          ctx.fillRect(px - w * 0.03, p.y - d * 0.15, w * 0.06, d * 1.15);
+        }
+        ctx.strokeStyle = 'rgba(255,240,210,0.35)';
+        ctx.lineWidth = Math.max(1, w * 0.02);
+        ctx.strokeRect(p.x - w / 2, p.y - d, w, d);
+      } else if (o.kind === 'crate') {
+        const c = o.r * p.scale;
+        ctx.fillStyle = '#a87c4f';
+        ctx.fillRect(p.x - c / 2, p.y - c, c, c);
+        ctx.strokeStyle = '#6b4a2e';
+        ctx.lineWidth = Math.max(1, c * 0.08);
+        ctx.strokeRect(p.x - c / 2, p.y - c, c, c);
+        ctx.beginPath();
+        ctx.moveTo(p.x - c / 2, p.y - c); ctx.lineTo(p.x + c / 2, p.y);
+        ctx.moveTo(p.x + c / 2, p.y - c); ctx.lineTo(p.x - c / 2, p.y);
+        ctx.stroke();
       }
     }
   }
@@ -269,11 +317,16 @@ export class Renderer {
     // Scale so the wingspan fills >=40% of frame width in chase view.
     // Wingspan is 2*2.4*scale pixels; we want that >= 0.4*W => scale >= 0.4*W/(2*2.4) = W/12.
     // At typical depth ~12m with focal 700, p.scale ~ 58, so multiplier ~ (W/12)/58 ~ 1.8 for W=1280.
-    const scale = Math.max(20, p.scale * 1.8);
+    const scale = Math.max(20, p.scale * 2.4);
     const bank = ac.roll;
     const s = scale;
     ctx.save();
     ctx.translate(p.x, p.y);
+    // soft shadow ellipse on the water beneath the plane (chase view)
+    if (camera.mode === 'chase') {
+      ctx.fillStyle = 'rgba(8,20,35,0.35)';
+      ctx.beginPath(); ctx.ellipse(s * 0.15, s * 1.75, s * 1.9, s * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.rotate(bank * 0.6);
     // --- 3/4 rear view: nose away from camera (up-screen), tail near camera ---
     // tail fin (behind fuselage)
@@ -391,6 +444,242 @@ export class Renderer {
     ctx.lineTo(s * 0.28, s * 0.05);
     ctx.lineTo(s * 2.45, s * 0.42);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Side profile for the landing shot: nose to the right, floats sitting on the waterline. */
+  drawAircraftSide(W, H, camera, ac, spec, time) {
+    const ctx = this.ctx;
+    // Screen-space sprite anchored centre-frame over the waterline: the side-view projection was
+    // unreliable in headless capture, so anchor by frame geometry instead (fuselage ~60% of width).
+    const s = Math.max(24, W * 0.07);
+    const px = W / 2;
+    const py = H * 0.58;
+    ctx.save();
+    ctx.translate(px, py);
+    // soft shadow ellipse on the water under the floats
+    ctx.fillStyle = 'rgba(8,20,35,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(s * 0.1, s * 1.55, s * 2.6, s * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // twin floats (nose float + tail float), hulls resting on the waterline
+    for (const [fx, fw] of [[-1.9, 1.5], [1.5, 1.2]]) {
+      const x = s * fx;
+      ctx.fillStyle = spec.float;
+      ctx.beginPath();
+      ctx.moveTo(x - s * fw / 2, s * 1.35);
+      ctx.quadraticCurveTo(x - s * fw / 2 + s * 0.15, s * 1.75, x + s * fw / 2 - s * 0.25, s * 1.75);
+      ctx.lineTo(x + s * fw / 2 + s * 0.15, s * 1.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(x - s * fw / 2 + s * 0.12, s * 1.42, s * fw * 0.7, s * 0.08);
+    }
+    // strut struts from wings down to floats
+    ctx.strokeStyle = shade(spec.body, 0.7);
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    for (const fx of [-1.9, 1.5]) {
+      ctx.beginPath(); ctx.moveTo(s * fx - s * 0.35, s * 0.75); ctx.lineTo(s * fx - s * 0.35, s * 1.35); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(s * fx + s * 0.35, s * 0.75); ctx.lineTo(s * fx + s * 0.35, s * 1.35); ctx.stroke();
+    }
+    // wing (side view: a thin airfoil above the fuselage)
+    ctx.fillStyle = shade(spec.body, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(-s * 2.3, s * 0.62);
+    ctx.lineTo(s * 2.3, s * 0.62);
+    ctx.lineTo(s * 2.3, s * 0.78);
+    ctx.lineTo(-s * 2.3, s * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    // fuselage: tapered hull with cylindrical shading (nose right)
+    const fg = ctx.createLinearGradient(0, -s * 0.45, 0, s * 0.45);
+    fg.addColorStop(0, shade(spec.body, 1.2));
+    fg.addColorStop(0.45, spec.body);
+    fg.addColorStop(1, shade(spec.body, 0.6));
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(-s * 2.9, -s * 0.1);          // tail cone tip (left)
+    ctx.quadraticCurveTo(-s * 2.4, -s * 0.42, -s * 1.6, -s * 0.48); // upper tail boom into cabin top
+    ctx.quadraticCurveTo(-s * 0.4, -s * 0.62, s * 1.2, -s * 0.48);   // cabin roof to nose shoulder
+    ctx.quadraticCurveTo(s * 2.4, -s * 0.34, s * 3.1, -s * 0.06);     // nose taper to prop hub (right)
+    ctx.lineTo(s * 3.1, s * 0.18);           // nose underside start
+    ctx.quadraticCurveTo(s * 2.2, s * 0.44, s * 1.0, s * 0.48);       // belly forward section
+    ctx.quadraticCurveTo(-s * 0.6, s * 0.56, -s * 1.8, s * 0.34);     // belly mid section into tail boom bottom
+    ctx.quadraticCurveTo(-s*2.6,s*0.18,-s*2.9,s*0.14);                // lower tail boom to tip (left)
+    ctx.closePath();
+    ctx.fill();
+    // cockpit canopy glass near the front third of the fuselage (nose-right orientation)
+    const cg = ctx.createLinearGradient(0, -s * 0.62, 0, -s * 0.3);
+    cg.addColorStop(0, 'rgba(190,235,255,0.9)');
+    cg.addColorStop(1, 'rgba(70,140,190,0.8)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(s * 1.9, -s * 0.48);
+    ctx.lineTo(s * 3.0, -s * 0.3);
+    ctx.lineTo(s * 3.0, -s * 0.18);
+    ctx.lineTo(s * 1.0, -s * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    // fuselage centre stripe (paint band along the side)
+    ctx.fillStyle = spec.stripe;
+    ctx.fillRect(-s * 2.2, s * 0.05, s * 4.6, s * 0.16);
+    // vertical tail fin at the rear (left), with trim colour
+    ctx.fillStyle = spec.trim;
+    ctx.beginPath();
+    ctx.moveTo(-s * 2.75, -s * 0.35);
+    ctx.lineTo(-s * 2.35, -s * 1.15);
+    ctx.lineTo(-s * 2.05, -s * 1.15);
+    ctx.lineTo(-s * 1.95, -s * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    // horizontal stabilizer near the tail boom
+    ctx.fillStyle = shade(spec.body, 0.75);
+    ctx.beginPath();
+    ctx.moveTo(-s * 2.9, s * 0.02);
+    ctx.lineTo(-s * 2.35, -s * 0.12);
+    ctx.lineTo(-s * 2.35, s * 0.1);
+    ctx.lineTo(-s * 2.9, s * 0.24);
+    ctx.closePath();
+    ctx.fill();
+    // engine nacelle + spinning prop blur at the nose (right)
+    ctx.fillStyle = shade(spec.body, 0.8);
+    ctx.beginPath();
+    ctx.arc(s * 3.15, s * 0.06, s * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    const pr = s * 0.9;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.07);
+    ctx.beginPath();
+    ctx.ellipse(s * 3.35, s * 0.06, pr * 0.28, pr, time * 8 % Math.PI, 0, Math.PI * 2);
+    ctx.stroke();
+    // golden rim light along the upper hull edge and wing top edge
+    ctx.strokeStyle = 'rgba(255,220,150,0.9)';
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.6, -s * 0.48);
+    ctx.quadraticCurveTo(-s * 0.4, -s * 0.62, s * 1.2, -s * 0.48);
+    ctx.quadraticCurveTo(s * 2.4, -s * 0.34, s * 3.1, -s * 0.06);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,210,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(-s * 2.3, s * 0.62);
+    ctx.lineTo(s * 2.3, s * 0.62);
+    ctx.stroke();
+    // nav lights: red on the port wingtip (far side), white tail strobe near the fin
+    const nlR = Math.max(2, s * 0.1);
+    ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(-s * 2.3, s * 0.7, nlR, 0, Math.PI * 2); ctx.fill();
+    if (Math.sin(time * 6) > 0.3) {
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-s * 2.45, -s * 1.15, Math.max(2, s * 0.09), 0, Math.PI * 2); ctx.fill();
+    }
+    // prop blur disc at the nose
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.ellipse(s * 3.35, s * 0.06, pr * 0.28, pr, 0, 0, Math.PI * 2); ctx.fill();
+    // spray fan kicked up from the two floats resting on the waterline
+    for (const fx of [-1.9, 1.5]) {
+      const bx = s * fx;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI - Math.PI * 0.1 + Math.sin(time * 3 + i) * 0.12;
+        const rr = s * (0.25 + 0.9 * ((i * 37) % 10) / 10);
+        const dx = bx + Math.cos(a) * rr * 1.4;
+        const dy = s * 1.72 - Math.sin(a) * rr * 0.9;
+        const r = Math.max(1.2, s * 0.045);
+        ctx.fillStyle = `rgba(207,238,248,${0.55 + 0.35 * ((i * 53) % 7) / 7})`;
+        ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Top-down plan view for the map camera: nose up-screen, wings span left/right. */
+  drawAircraftTop(W, H, camera, ac, spec, time) {
+    const ctx = this.ctx;
+    const p = projectSimple(camera, ac.pos.x, ac.pos.y, ac.pos.z, W, H);
+    if (!p) return;
+    // scale so the wingspan fills ~35% of frame width (wingspan ~4.9 m)
+    const scale = Math.max(20, p.scale * 1.7);
+    const s = scale;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // soft shadow ellipse under the fuselage on the water
+    ctx.fillStyle = 'rgba(8,20,35,0.3)';
+    ctx.beginPath(); ctx.ellipse(s * 0.15, s * 0.35, s * 1.6, s * 2.4, 0, 0, Math.PI * 2); ctx.fill();
+    // main wings: long thin rectangles sweeping back slightly from the fuselage centre
+    ctx.fillStyle = shade(spec.body, 0.95);
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.35, -s * 0.35); ctx.lineTo(-s * 2.45, s * 0.1); ctx.lineTo(-s * 2.45, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.35); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s * 0.35, -s * 0.35); ctx.lineTo(s * 2.45, s * 0.1); ctx.lineTo(s * 2.45, s * 0.5); ctx.lineTo(s * 0.3, s * 0.35); ctx.closePath(); ctx.fill();
+    // wing stripes near the tips
+    ctx.fillStyle = spec.stripe;
+    ctx.fillRect(-s * 2.15, s * 0.12, s * 0.6, s * 0.16);
+    ctx.fillRect(s * 1.55, s * 0.12, s * 0.6, s * 0.16);
+    // twin floats seen from above: slim hulls alongside the fuselage centreline
+    for (const fx of [-1.75, 1.3]) {
+      const x = s * fx;
+      ctx.fillStyle = spec.float;
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.22, -s * 1.3);
+      ctx.quadraticCurveTo(x - s * 0.28, -s * 0.6, x - s * 0.28, s * 0.4);
+      ctx.quadraticCurveTo(x - s * 0.28, s * 1.25, x + s * 0.28, s * 1.25);
+      ctx.quadraticCurveTo(x + s * 0.28, s * 0.4, x + s * 0.28, -s * 0.6);
+      ctx.quadraticCurveTo(x + s * 0.28, -s * 1.3, x - s * 0.22, -s * 1.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillRect(x - s * 0.18, -s * 1.15, s * 0.12, s * 2.1);
+    }
+    // fuselage: tapered nose (up-screen) to tail boom (down-screen), cylindrical shading across the width
+    const fg = ctx.createLinearGradient(-s * 0.34, 0, s * 0.34, 0);
+    fg.addColorStop(0, shade(spec.body, 0.6)); fg.addColorStop(0.45, spec.body); fg.addColorStop(1, shade(spec.body, 1.2));
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.6);                                   // nose tip (top)
+    ctx.quadraticCurveTo(s*0.3,-s*1,s*0.34,-s*0.4);            // upper-right taper into cabin shoulder
+    ctx.lineTo(s*0.34,s*1);                                    // right side down to tail boom start
+    ctx.lineTo(s*0.14,s*1);                                    // tail boom right edge narrowing toward tail cone tip (bottom)
+    ctx.lineTo(-s*0.14,s*1);                                   // tail boom left edge widening out to cabin shoulder (left)
+    ctx.lineTo(-s*0.34,s*1);                                   // left side up from tail boom end toward cabin shoulder (left)
+    ctx.quadraticCurveTo(-s * 0.3, -s * 1.0, 0, -s * 1.6);     // upper-left taper back to nose tip (top)
+    ctx.closePath();
+    ctx.fill();
+    // fuselage centre stripe (paint band down the spine)
+    ctx.fillStyle = spec.stripe;
+    ctx.fillRect(-s * 0.12, -s * 0.9, s * 0.24, s * 1.7);
+    // cockpit canopy glass near the front third of the fuselage
+    const cg = ctx.createLinearGradient(0, -s*1.5, 0, -s*1.0);
+    cg.addColorStop(0,'rgba(190,235,255,.9)'); cg.addColorStop(1,'rgba(70,140,190,.8)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(s*0.2,-s*1.35);ctx.lineTo(s*0.2,-s*.9);ctx.lineTo(-s*.2,-s*.9);ctx.lineTo(-s*.2,-s*1.35);ctx.closePath();ctx.fill();
+    // horizontal stabilizer near the tail boom (bottom)
+    ctx.fillStyle = shade(spec.body, 0.75);
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, s * 0.85); ctx.lineTo(s * 0.85, s * 0.85); ctx.lineTo(s * 0.7, s * 1.05); ctx.lineTo(-s * 0.7, s * 1.05); ctx.closePath(); ctx.fill();
+    // vertical tail fin seen from above: a thin line along the centreline at the tail end
+    ctx.fillStyle = spec.trim;
+    ctx.fillRect(-s * 0.06, s * 0.9, s * 0.12, s * 0.7);
+    // engine nacelle + spinning prop blur at the nose (top)
+    ctx.fillStyle = shade(spec.body, 0.8);
+    ctx.beginPath(); ctx.arc(0, -s * 1.62, s * 0.3, 0, Math.PI * 2); ctx.fill();
+    const pr = s * 0.8;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 1.62, pr, pr * 0.28, time * 8 % Math.PI, 0, Math.PI * 2);
+    ctx.stroke();
+    // nav lights: red on port wingtip (left), green on starboard wingtip (right) — bright dots
+    const nlR = Math.max(2, s * 0.1);
+    ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(-s * 2.45, s * 0.3, nlR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#30ff30'; ctx.beginPath(); ctx.arc(s * 2.45, s * 0.3, nlR, 0, Math.PI * 2); ctx.fill();
+    if (Math.sin(time * 6) > 0.3) {
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, s * 1.62, Math.max(2, s * 0.08), 0, Math.PI * 2); ctx.fill();
+    }
+    // golden rim light along the leading edges of the wings and fuselage sides
+    ctx.strokeStyle = 'rgba(255,220,150,0.9)';
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(-s*2.45,s*0.1);ctx.lineTo(-s*0.3,-s*0.35);ctx.lineTo(0,-s*1.6);ctx.lineTo(s*0.3,-s*0.35);ctx.lineTo(s*2.45,s*0.1);ctx.stroke();
     ctx.restore();
   }
 

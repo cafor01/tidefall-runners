@@ -51,14 +51,14 @@ export class World {
       }
       this.frontierZ = z;
     }
-    // horizon islands
-    if (this.islands.length < 14) {
+    // horizon islands: layered silhouettes of varied size and height
+    if (this.islands.length < 18) {
       for (let i = 0; i < 4; i++) {
         this.islands.push({
           x: (this.rng() * 2 - 1) * 900,
-          z: 600 + this.rng() * 900,
-          w: 120 + this.rng() * 260,
-          h: 30 + this.rng() * 90,
+          z: 500 + this.rng() * 900,
+          w: 160 + this.rng() * 320,
+          h: 45 + this.rng() * 130,
           layer: this.rng(),
         });
       }

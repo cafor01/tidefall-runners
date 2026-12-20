@@ -2,9 +2,10 @@
 // The game is this directory's game/ folder: plain static files a desktop browser loads offline
 // (game/index.html and its ES modules, no library and no network request). A floatplane courier
 // skims a tidal archipelago: fly through glowing beacon rings, haul cargo, outride the rising
-// tide. Six missions (calm harbor to Leviathan Haul) across five weather states, three aircraft,
-// tide cycles that flood the channel, spray, storms, night runs — all drawn on one 2D canvas with
-// a hand-rolled perspective projection, chiptune-style WebAudio synth, keyboard + touch.
+// tide. Six missions (calm harbor to Leviathan Haul) across five weather states, three aircraft
+// (260-320 km/h), 66 beacon rings total, tide cycles from 90 s down to 40 s, cargo 120-1200 kg,
+// spray, storms, night runs — all drawn on one 2D canvas with a hand-rolled perspective projection,
+// chiptune-style WebAudio synth, keyboard + touch.
 //
 // This program hands it in: it copies game/ and screenshots/ from beside this file to /output and
 // writes /output/dossier.json, the summary the judge reads, with the vendored make.fun library.

@@ -2,11 +2,9 @@
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/cafor01/tidefall-runners/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/cafor01/tidefall-runners/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
-# Tidefall Runners
+# Tidefall Runners — 6 Tide-Timed Missions, 3 Floatplanes, 320 km/h Ring Runs Before the Sea Floods the Channel
 
-A floatplane courier game for the [make.fun best-flight-game bounty](https://make.fun/bounties/best-flight-game-20261220-1200) by [cafor01](https://github.com/cafor01/tidefall-runners). Skim a tidal archipelago at dawn, thread glowing beacon rings, haul cargo between drowning islands — and outride the tide that slowly floods the channel behind you.
-
-Everything is hand-rolled: one 2D canvas, a custom perspective projection, a seeded deterministic world, a WebAudio chiptune synth. No libraries, no network, no build step — open `game/index.html` and fly.
+A floatplane courier game for the [make.fun best-flight-game bounty](https://make.fun/bounties/best-flight-game-20261220-1200) by [cafor01](https://github.com/cafor01/tidefall-runners). Six missions across five weather states — calm harbour to storm-front night run — with three amphibious floatplanes (Gullwing Scout, Stormrunner II, Leviathan Cargo; top speed 260–320 km/h) hauling 120–1200 kg of cargo through a channel where the tide climbs from 90-second cycles down to 40 seconds and eventually floods the runway. Thread **66 beacon rings** before the water closes in. Everything is hand-rolled: one 2D canvas, a custom perspective projection, a seeded deterministic world, a WebAudio chiptune synth. No libraries, no network, no build step — open `game/index.html` and fly.
 
 ## How to play
 

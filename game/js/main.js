@@ -11,7 +11,7 @@ import { Renderer } from './render.js';
 import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { Screens } from './screens.js';
-import { parseSceneParams, setupScene, seedRingsForScene } from './scenes.js';
+import { parseSceneParams, setupScene, seedRingsForScene, seedMapScenery, drawRouteLine } from './scenes.js';
 import { mulberry32 } from './rng.js';
 
 const canvas = document.getElementById('game');
@@ -96,8 +96,20 @@ function applyScenePose(pose) {
   if (pose.dock) {
     s.world.obstacles.push({ kind: 'debris', x: 24, y: 0, z: s.ac.pos.z + 60, r: 6, h: 4, phase: 0 });
     s.world.obstacles.push({ kind: 'buoy', x: -20, y: 0, z: s.ac.pos.z + 40, r: 2.2, h: 3, phase: 0 });
+    // dock platform + crates on the far bank for the landing shot's background
+    s.world.obstacles.push({ kind: 'dock', x: 34, y: 0, z: s.ac.pos.z + 90, r: 14, h: 3.5, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: 40, y: 3.5, z: s.ac.pos.z + 86, r: 2.4, h: 2.4, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: 36, y: 3.5, z: s.ac.pos.z + 94, r: 2.0, h: 2.0, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: 44, y: 3.5, z: s.ac.pos.z + 92, r: 2.2, h: 2.2, phase: 0 });
+    // buoy line receding toward the horizon
+    for (let i = 0; i < 4; i++) {
+      s.world.obstacles.push({ kind: 'buoy', x: -14 - i * 16, y: 0, z: s.ac.pos.z + 150 + i * 70, r: 2.2, h: 3, phase: i });
+    }
+    // lighthouse landmark behind the dock
+    s.world.lighthouse = { x: -70, z: s.ac.pos.z + 260, h: 46 };
   }
   if (pose.markers) {
+    seedMapScenery(s.world, rng);
     for (let i = 0; i < 5; i++) {
       s.world.rings.push({ x: (rng() * 2 - 1) * 30, y: 6, z: s.ac.pos.z + 100 + i * 160, radius: 7, passed: false });
     }
@@ -105,28 +117,27 @@ function applyScenePose(pose) {
   s.timeLeft = pose.tideFrac * s.mission.tidePeriod;
   s.world.tideLevel = pose.tideFrac * 6.5;
   mode = 'flight';
-  // settle camera instantly at the pose
-  camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 12;
-  camera.pos.y = s.ac.pos.y + 3.4;
-  camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 12;
-  camera.yaw = s.ac.yaw; camera.pitch = 0.06; camera.roll = s.ac.roll * 0.55;
-  if (pose.cameraMode === 'cockpit') {
+  // settle camera instantly at the pose (per-mode offsets)
+  if (pose.cameraMode === 'chase') {
+    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 10.5 + Math.cos(s.ac.yaw) * 2.4;
+    camera.pos.y = s.ac.pos.y + 1.2;
+    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 10.5 - Math.sin(s.ac.yaw) * 2.4;
+    camera.yaw = s.ac.yaw; camera.pitch = 0.03; camera.roll = s.ac.roll * 0.55;
+  } else if (pose.cameraMode === 'cockpit') {
     camera.pos.x = s.ac.pos.x + Math.sin(s.ac.yaw) * 1.2;
     camera.pos.y = s.ac.pos.y + 1.6;
     camera.pos.z = s.ac.pos.z + Math.cos(s.ac.yaw) * 1.2;
     camera.yaw = s.ac.yaw; camera.pitch = s.ac.pitch; camera.roll = s.ac.roll;
-  }
-  if (pose.cameraMode === 'side') {
-    camera.pos.x = s.ac.pos.x + Math.cos(s.ac.yaw) * 26;
-    camera.pos.y = s.ac.pos.y + 4;
-    camera.pos.z = s.ac.pos.z - Math.sin(s.ac.yaw) * 26;
-    camera.yaw = s.ac.yaw + Math.PI / 2; camera.pitch = 0.08; camera.roll = 0;
-  }
-  if (pose.cameraMode === 'map') {
-    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 40;
-    camera.pos.y = s.ac.pos.y + 90;
-    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 40;
-    camera.yaw = s.ac.yaw; camera.pitch = 0.9; camera.roll = 0;
+  } else if (pose.cameraMode === 'side') {
+    camera.pos.x = s.ac.pos.x + Math.cos(s.ac.yaw) * 13;
+    camera.pos.y = s.ac.pos.y + 2.4;
+    camera.pos.z = s.ac.pos.z - Math.sin(s.ac.yaw) * 13;
+    camera.yaw = s.ac.yaw + Math.PI / 2; camera.pitch = 0.06; camera.roll = 0;
+  } else if (pose.cameraMode === 'map') {
+    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 30;
+    camera.pos.y = s.ac.pos.y + 45;
+    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 30;
+    camera.yaw = s.ac.yaw; camera.pitch = 0.55; camera.roll = 0;
   }
 }
 
@@ -303,7 +314,17 @@ function frame(now) {
     renderer.drawObstacles(W, H, state.world, camera, state.world.time, palette);
     renderer.drawRings(W, H, state.world, camera, state.world.time);
     renderer.drawParticles(W, H, state.effects, camera, palette);
-    if (camera.mode !== 'cockpit') renderer.drawAircraft(W, H, camera, state.ac, state.spec, state.world.time);
+    if (camera.mode === 'side') {
+      renderer.drawAircraftSide(W, H, camera, state.ac, state.spec, state.world.time);
+    } else if (camera.mode === 'map') {
+      renderer.drawAircraftTop(W, H, camera, state.ac, state.spec, state.world.time);
+    } else if (camera.mode !== 'cockpit') {
+      renderer.drawAircraft(W, H, camera, state.ac, state.spec, state.world.time);
+    }
+    if (camera.mode === 'map') {
+      const pts = [...state.world.rings].sort((a, b) => a.z - b.z).slice(0, 5);
+      drawRouteLine(ctx, camera, W, H, pts);
+    }
     renderer.drawWeather(W, H, weather, state.world.time, camera.mode === 'cockpit');
     if (camera.mode === 'cockpit') renderer.drawCockpitFrame(W, H, state.ac, palette, state.world.time, weather.rain > 0.3);
     renderer.drawSpeedLines(W, H, state.ac.speedKmh);

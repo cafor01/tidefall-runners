@@ -12,7 +12,7 @@ export class Camera {
 
   /** Place the camera behind/above an aircraft at position p, heading yaw, banking roll. */
   followChase(p, yaw, roll, dt) {
-    const back = 13, up = 1.4, side = 2.6;
+    const back = 10.5, up = 1.2, side = 2.4;
     const tx = p.x - Math.sin(yaw) * back + Math.cos(yaw) * side;
     const tz = p.z - Math.cos(yaw) * back - Math.sin(yaw) * side;
     const ty = p.y + up;
@@ -37,9 +37,9 @@ export class Camera {
     this.fov = 70 * Math.PI / 180;
   }
 
-  /** Side view for the landing shot: perpendicular to flight, slightly above water. */
+  /** Side view for the landing shot: perpendicular to flight, low over water so floats sit on it. */
   followSide(p, yaw, dt) {
-    const side = 26, up = 4;
+    const side = 13, up = 2.4;
     const sx = p.x + Math.cos(yaw) * side;
     const sz = p.z - Math.sin(yaw) * side;
     const sy = p.y + up;
@@ -48,14 +48,14 @@ export class Camera {
     this.pos.y += (sy - this.pos.y) * k;
     this.pos.z += (sz - this.pos.z) * k;
     this.yaw = yaw + Math.PI / 2;
-    this.pitch = 0.08;
+    this.pitch = 0.06;
     this.roll = 0;
     this.fov = 60 * Math.PI / 180;
   }
 
   /** High map view looking down the channel. */
   followMap(p, yaw, dt) {
-    const up = 90, back = 40;
+    const up = 45, back = 30;
     const tx = p.x - Math.sin(yaw) * back;
     const tz = p.z - Math.cos(yaw) * back;
     const ty = p.y + up;
