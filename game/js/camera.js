@@ -12,16 +12,16 @@ export class Camera {
 
   /** Place the camera behind/above an aircraft at position p, heading yaw, banking roll. */
   followChase(p, yaw, roll, dt) {
-    const back = 13, up = 2.0;
-    const tx = p.x - Math.sin(yaw) * back;
-    const tz = p.z - Math.cos(yaw) * back;
+    const back = 13, up = 1.4, side = 2.6;
+    const tx = p.x - Math.sin(yaw) * back + Math.cos(yaw) * side;
+    const tz = p.z - Math.cos(yaw) * back - Math.sin(yaw) * side;
     const ty = p.y + up;
     const k = Math.min(1, dt * 6);
     this.pos.x += (tx - this.pos.x) * k;
     this.pos.y += (ty - this.pos.y) * k;
     this.pos.z += (tz - this.pos.z) * k;
     this.yaw = yaw;
-    this.pitch = 0.02;
+    this.pitch = 0.03;
     this.roll = roll * 0.55;
     this.fov = 65 * Math.PI / 180;
   }

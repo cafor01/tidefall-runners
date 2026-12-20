@@ -1,6 +1,6 @@
-[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty_best--flight--game-blue)](https://make.fun/bounties/best-flight-game-20261220-1200)
-[![rank](https://img.shields.io/badge/rank-entry-orange)](https://make.fun/bounties/best-flight-game-20261220-1200)
-[![reward](https://img.shields.io/badge/reward-bounty_pool-green)](https://make.fun/bounties/best-flight-game-20261220-1200)
+[![make.fun · best-flight-game-20261220-1200](https://make.fun/badge/best-flight-game-20261220-1200.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261220-1200/cafor01/tidefall-runners/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261220-1200/cafor01/tidefall-runners/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
 # Tidefall Runners
 

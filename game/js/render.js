@@ -293,8 +293,8 @@ export class Renderer {
     ctx.lineTo(-s * 0.7, s * 1.05);
     ctx.closePath();
     ctx.fill();
-    // main wings: span left/right, trailing edge dips toward the camera
-    ctx.fillStyle = shade(spec.body, 0.9);
+    // main wings: span left/right, trailing edge dips toward the camera; far wing darker for depth
+    ctx.fillStyle = shade(spec.body, 0.72);
     ctx.beginPath();
     ctx.moveTo(-s * 0.28, s * 0.05);
     ctx.lineTo(-s * 2.45, s * 0.42);
@@ -302,6 +302,7 @@ export class Renderer {
     ctx.lineTo(-s * 0.2, s * 0.55);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = shade(spec.body, 1.02);
     ctx.beginPath();
     ctx.moveTo(s * 0.28, s * 0.05);
     ctx.lineTo(s * 2.45, s * 0.42);
@@ -327,8 +328,12 @@ export class Renderer {
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       ctx.fillRect(x + s * 0.05, s * 0.55, s * 0.08, s * 0.45);
     }
-    // fuselage: tapered hull, nose away (top), tail near (bottom)
-    ctx.fillStyle = spec.body;
+    // fuselage: tapered hull, nose away (top), tail near (bottom); cylindrical shading for volume
+    const fg = ctx.createLinearGradient(-s * 0.34, 0, s * 0.34, 0);
+    fg.addColorStop(0, shade(spec.body, 0.6));
+    fg.addColorStop(0.35, spec.body);
+    fg.addColorStop(1, shade(spec.body, 1.2));
+    ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.moveTo(0, -s * 1.15);
     ctx.quadraticCurveTo(s * 0.22, -s * 0.5, s * 0.3, s * 0.2);
@@ -336,6 +341,15 @@ export class Renderer {
     ctx.lineTo(-s * 0.34, s * 0.9);
     ctx.lineTo(-s * 0.3, s * 0.2);
     ctx.quadraticCurveTo(-s * 0.22, -s * 0.5, 0, -s * 1.15);
+    ctx.closePath();
+    ctx.fill();
+    // belly shadow band along the lower hull
+    ctx.fillStyle = 'rgba(10,20,35,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.34, s * 0.45);
+    ctx.lineTo(s * 0.34, s * 0.45);
+    ctx.lineTo(s * 0.34, s * 0.9);
+    ctx.lineTo(-s * 0.34, s * 0.9);
     ctx.closePath();
     ctx.fill();
     // fuselage centre stripe
