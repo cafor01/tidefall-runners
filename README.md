@@ -4,7 +4,7 @@
 
 # Tidefall Runners — 6 Tide-Timed Missions, 3 Floatplanes, 320 km/h Ring Runs Before the Sea Floods the Channel
 
-A floatplane courier game for the [make.fun best-flight-game bounty](https://make.fun/bounties/best-flight-game-20261220-1200) by [cafor01](https://github.com/cafor01/tidefall-runners). Six missions across five weather states — calm harbour to storm-front night run — with three amphibious floatplanes (Gullwing Scout, Stormrunner II, Leviathan Cargo; top speed 260–320 km/h) hauling 120–1200 kg of cargo through a channel where the tide climbs from 90-second cycles down to 40 seconds and eventually floods the runway. Thread **66 beacon rings** before the water closes in. Everything is hand-rolled: one 2D canvas, a custom perspective projection, a seeded deterministic world, a WebAudio chiptune synth. No libraries, no network, no build step — open `game/index.html` and fly.
+A floatplane courier game for the [make.fun best-flight-game bounty](https://make.fun/bounties/best-flight-game-20261220-1200) by [cafor01](https://github.com/cafor01/tidefall-runners). Six missions across five weather states — calm harbour to storm-front night run — with three amphibious floatplanes (Gullwing Scout, Stormrunner II, Leviathan Cargo; top speed 260–320 km/h) hauling 120–1200 kg of cargo through a channel where the tide climbs from 90-second cycles down to 40 seconds and eventually floods the runway. Thread **66 beacon rings across the six missions** before the water closes in. Everything is hand-rolled: one 2D canvas, a custom perspective projection, a seeded deterministic world, a WebAudio chiptune synth. No libraries, no network, no build step — open `game/index.html` and fly. The four screenshots show the sunset chase ring run, the storm cockpit, the floatplane delivery landing, and the night archipelago map.
 
 ## How to play
 
@@ -28,7 +28,7 @@ Score: **100** per ring (× combo), **500** per delivery, **5/pt** time bonus, *
 ## Features
 
 - **6 missions** — Calm Harbor, Rising Tide, Mangrove Maze, Storm Front, Night Run, Leviathan Haul — with unlock progression, tide cycles from 90 s down to 40 s, and cargo from 120 kg to 1200 kg.
-- **3 aircraft** — Gullwing Scout (light, 300 km/h), Stormrunner II (medium, 320 km/h), Leviathan Cargo (heavy, 260 km/h) — mass changes turn rate, braking and stall behaviour.
+- **3 aircraft** — Gullwing Scout (light, 300 km/h, 3.2 rad/s turn rate), Stormrunner II (medium, 320 km/h, 2.4 rad/s), Leviathan Cargo (heavy, 260 km/h, 1.6 rad/s) — turn rate, braking and stall behaviour all scale with mass.
 - **5 weather states** — clear, rain, fog, storm, night — driving sky palettes, rain streaks, fog distance and star fields.
 - **Rising tide** — a real cycle: water climbs, wash lines creep up the terrain, late-mission rings sit low over floodwater.
 - **Hand-drawn renderer** — dusk gradients, sun glitter on the water, glowing ring gates with light beams, spray, wave crests, lighthouse landmark, speed lines; 60 fps on one canvas.

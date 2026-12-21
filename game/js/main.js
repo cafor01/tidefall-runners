@@ -63,6 +63,7 @@ function startMission(mi, ai, seed) {
     mission, spec, world, ac,
     effects: new Effects(),
     score: 0, combo: 0, deliveries: 0, damage: 0,
+    invuln: 0, // seconds of hit cooldown after an obstacle strike
     timeLeft: mission.tidePeriod,
     stars: 0,
     win: false, reason: '',
@@ -84,7 +85,13 @@ function applyScenePose(pose) {
   s.ac.speedKmh = pose.speedKmh; s.ac.throttle = pose.throttle; s.ac.targetThrottle = pose.throttle;
   camera.mode = pose.cameraMode;
   const rng = mulberry32(pose.seed ?? 12345);
-  if (pose.ringsAhead) seedRingsForScene(s.world, pose.ringsAhead, s.ac.pos.z, rng);
+  if (pose.ringsAhead) {
+    if (pose.cameraMode === 'cockpit') {
+      seedRingsForScene(s.world, pose.ringsAhead, s.ac.pos.z, rng, { firstDz: 100, firstY: 10.5, firstR: 7.5, step: 70, restY: 10.5, restR: 7 });
+    } else {
+      seedRingsForScene(s.world, pose.ringsAhead, s.ac.pos.z, rng, { firstDz: 46, firstY: 5.0, firstR: 13.0, step: 80, restY: 8.5, restR: 7 });
+    }
+  }
   if (pose.waveAhead) {
     s.world.obstacles.push({ kind: 'wave', x: 0, y: 0, z: s.ac.pos.z + 160, r: 14, h: 9, phase: 0 });
   }
@@ -94,24 +101,25 @@ function applyScenePose(pose) {
     }
   }
   if (pose.dock) {
-    s.world.obstacles.push({ kind: 'debris', x: 24, y: 0, z: s.ac.pos.z + 60, r: 6, h: 4, phase: 0 });
-    s.world.obstacles.push({ kind: 'buoy', x: -20, y: 0, z: s.ac.pos.z + 40, r: 2.2, h: 3, phase: 0 });
-    // dock platform + crates on the far bank for the landing shot's background
-    s.world.obstacles.push({ kind: 'dock', x: 34, y: 0, z: s.ac.pos.z + 90, r: 14, h: 3.5, phase: 0 });
-    s.world.obstacles.push({ kind: 'crate', x: 40, y: 3.5, z: s.ac.pos.z + 86, r: 2.4, h: 2.4, phase: 0 });
-    s.world.obstacles.push({ kind: 'crate', x: 36, y: 3.5, z: s.ac.pos.z + 94, r: 2.0, h: 2.0, phase: 0 });
-    s.world.obstacles.push({ kind: 'crate', x: 44, y: 3.5, z: s.ac.pos.z + 92, r: 2.2, h: 2.2, phase: 0 });
-    // buoy line receding toward the horizon
-    for (let i = 0; i < 4; i++) {
-      s.world.obstacles.push({ kind: 'buoy', x: -14 - i * 16, y: 0, z: s.ac.pos.z + 150 + i * 70, r: 2.2, h: 3, phase: i });
+    // side camera sits at +x looking toward -x, so the dock/crates/lighthouse go on the -x bank
+    s.world.obstacles.push({ kind: 'dock', x: -24, y: 0, z: s.ac.pos.z + 26, r: 16, h: 3.6, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: -26, y: 3.6, z: s.ac.pos.z + 16, r: 3.0, h: 3.0, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: -20, y: 3.6, z: s.ac.pos.z + 32, r: 2.6, h: 2.6, phase: 0 });
+    s.world.obstacles.push({ kind: 'crate', x: -31, y: 3.6, z: s.ac.pos.z + 28, r: 2.8, h: 2.8, phase: 0 });
+    // buoy line strung across the channel left of the plane (clear of the prop disc)
+    for (let i = 0; i < 6; i++) {
+      s.world.obstacles.push({ kind: 'buoy', x: -26, y: 0, z: s.ac.pos.z - 50 + i * 8, r: 1.2, h: 3, phase: i });
     }
-    // lighthouse landmark behind the dock
-    s.world.lighthouse = { x: -70, z: s.ac.pos.z + 260, h: 46 };
+    // lighthouse on the far bank behind the dock
+    s.world.lighthouse = { x: -70, z: s.ac.pos.z + 42, h: 22 };
   }
   if (pose.markers) {
+    // map view uses only the seeded marker rings along the dashed route
+    s.world.rings.length = 0;
+    s.world.frontierZ = Math.max(s.world.frontierZ, s.ac.pos.z + 2000); // no random rings during the capture
     seedMapScenery(s.world, rng);
-    for (let i = 0; i < 5; i++) {
-      s.world.rings.push({ x: (rng() * 2 - 1) * 30, y: 6, z: s.ac.pos.z + 100 + i * 160, radius: 7, passed: false });
+    for (let i = 0; i < 4; i++) {
+      s.world.rings.push({ x: (rng() * 2 - 1) * 18, y: 6, z: s.ac.pos.z + 30 + i * 32, radius: 7, passed: false, marker: true });
     }
   }
   s.timeLeft = pose.tideFrac * s.mission.tidePeriod;
@@ -119,9 +127,9 @@ function applyScenePose(pose) {
   mode = 'flight';
   // settle camera instantly at the pose (per-mode offsets)
   if (pose.cameraMode === 'chase') {
-    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 10.5 + Math.cos(s.ac.yaw) * 2.4;
+    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 10.5 + Math.cos(s.ac.yaw) * 0.6;
     camera.pos.y = s.ac.pos.y + 1.2;
-    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 10.5 - Math.sin(s.ac.yaw) * 2.4;
+    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 10.5 - Math.sin(s.ac.yaw) * 0.6;
     camera.yaw = s.ac.yaw; camera.pitch = 0.03; camera.roll = s.ac.roll * 0.55;
   } else if (pose.cameraMode === 'cockpit') {
     camera.pos.x = s.ac.pos.x + Math.sin(s.ac.yaw) * 1.2;
@@ -134,10 +142,10 @@ function applyScenePose(pose) {
     camera.pos.z = s.ac.pos.z - Math.sin(s.ac.yaw) * 13;
     camera.yaw = s.ac.yaw + Math.PI / 2; camera.pitch = 0.06; camera.roll = 0;
   } else if (pose.cameraMode === 'map') {
-    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 30;
-    camera.pos.y = s.ac.pos.y + 45;
-    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 30;
-    camera.yaw = s.ac.yaw; camera.pitch = 0.55; camera.roll = 0;
+    camera.pos.x = s.ac.pos.x - Math.sin(s.ac.yaw) * 50;
+    camera.pos.y = s.ac.pos.y + 30;
+    camera.pos.z = s.ac.pos.z - Math.cos(s.ac.yaw) * 50;
+    camera.yaw = s.ac.yaw; camera.pitch = 0.5; camera.roll = 0;
   }
 }
 
@@ -183,7 +191,8 @@ function flashDenied() { deniedFlash = 1; }
 
 function endMission(win, reason, stars) {
   const timeLeft = Math.max(0, state.timeLeft);
-  state.score = state.ringCount * SCORING.ring + state.deliveries * SCORING.delivery + Math.round(timeLeft * SCORING.timeLeft) + state.damage * SCORING.damage;
+  // keep the combo-weighted ring points already banked in state.score during flight
+  state.score = state.score + state.deliveries * SCORING.delivery + Math.round(timeLeft * SCORING.timeLeft) + state.damage * SCORING.damage;
   state.win = win; state.reason = reason; state.stars = stars;
   if (win) {
     const key = state.mission.id;
@@ -209,6 +218,7 @@ function stepFlight(dt) {
   s.ac.flaps = (input.isDown('Space') ? 0.5 : 0) + (input.isDown('ShiftLeft') || input.isDown('ShiftRight') ? 0.5 : 0);
 
   const windX = WEATHER[s.mission.weather].wind * 4 * Math.sin(s.world.time * 0.7);
+  const prevX = s.ac.pos.x, prevY = s.ac.pos.y;
   const prevZ = s.ac.pos.z;
   s.ac.step(axes, dt, windX);
   s.world.generateAhead(prevZ, prevZ + 900);
@@ -226,14 +236,18 @@ function stepFlight(dt) {
 
   // fuel burn
   s.ac.fuel = Math.max(0, s.ac.fuel - dt * (0.4 + s.ac.throttle * 1.2));
+  s.invuln = Math.max(0, s.invuln - dt);
+  s.ac.damageFlash = Math.max(0, s.ac.damageFlash - dt * 2.5);
 
-  // rings
+  // rings: swept-z crossing so high speed or a dt spike can never skip a ring
   for (const ring of s.world.rings) {
     if (ring.passed) continue;
-    const dz = ring.z - s.ac.pos.z;
-    if (dz < 0 && dz > -30) {
-      const dx = ring.x - s.ac.pos.x, dy = ring.y - s.ac.pos.y;
-      if (Math.hypot(dx, dy) < ring.radius) {
+    const crossed = prevZ <= ring.z && s.ac.pos.z >= ring.z && s.ac.pos.z !== prevZ;
+    if (crossed) {
+      const t = (ring.z - prevZ) / (s.ac.pos.z - prevZ);
+      const cx = prevX + (s.ac.pos.x - prevX) * t;
+      const cy = prevY + (s.ac.pos.y - prevY) * t;
+      if (Math.hypot(ring.x - cx, ring.y - cy) < ring.radius) {
         ring.passed = true;
         s.ringCount++;
         s.combo++;
@@ -244,15 +258,16 @@ function stepFlight(dt) {
     }
   }
 
-  // obstacle collisions
+  // obstacle collisions (1 s invulnerability window after each hit so damage never repeats every frame)
   for (const o of s.world.obstacles) {
     const dz = o.z - s.ac.pos.z;
     if (Math.abs(dz) > 8) continue;
     const dx = o.x - s.ac.pos.x;
     const hitY = o.kind === 'wave' ? o.h : o.kind === 'mangrove' ? o.h : o.h;
-    if (Math.abs(dx) < o.r + 1.5 && s.ac.pos.y < hitY + 1) {
+    if (s.invuln <= 0 && Math.abs(dx) < o.r + 1.5 && s.ac.pos.y < hitY + 1) {
       const dmg = o.kind === 'wave' ? 30 : o.kind === 'mangrove' ? 25 : 15;
       s.ac.hit(dmg);
+      s.invuln = 1.0;
       s.damage += dmg;
       s.combo = 0;
       s.effects.emitSparks(s.ac.pos.x, s.ac.pos.y, s.ac.pos.z, 12);
@@ -308,12 +323,17 @@ function frame(now) {
     const palette = PALETTES[state.mission.palette];
     const weather = WEATHER[state.mission.weather];
     renderer.drawSky(W, H, palette, state.mission.weather, state.world.time, camera);
-    renderer.drawIslands(W, H, state.world, palette, camera, H * 0.52);
-    renderer.drawTerrain(W, H, state.world, palette, camera);
     renderer.drawWater(W, H, state.world, palette, camera, state.world.tideLevel, state.world.time);
+    renderer.drawIslands(W, H, state.world, palette, camera, H * 0.52);
+    renderer.drawTerrain(W, H, state.world, palette, camera, state.mission.weather);
     renderer.drawObstacles(W, H, state.world, camera, state.world.time, palette);
     renderer.drawRings(W, H, state.world, camera, state.world.time);
     renderer.drawParticles(W, H, state.effects, camera, palette);
+    if (camera.mode === 'map') {
+      // dashed route from the plane through the glowing ring markers ahead
+      const pts = [{ x: state.ac.pos.x, y: 6, z: state.ac.pos.z }, ...state.world.rings.filter((r) => r.marker).sort((a, b) => a.z - b.z)];
+      drawRouteLine(ctx, camera, W, H, pts);
+    }
     if (camera.mode === 'side') {
       renderer.drawAircraftSide(W, H, camera, state.ac, state.spec, state.world.time);
     } else if (camera.mode === 'map') {
@@ -321,13 +341,17 @@ function frame(now) {
     } else if (camera.mode !== 'cockpit') {
       renderer.drawAircraft(W, H, camera, state.ac, state.spec, state.world.time);
     }
-    if (camera.mode === 'map') {
-      const pts = [...state.world.rings].sort((a, b) => a.z - b.z).slice(0, 5);
-      drawRouteLine(ctx, camera, W, H, pts);
-    }
     renderer.drawWeather(W, H, weather, state.world.time, camera.mode === 'cockpit');
     if (camera.mode === 'cockpit') renderer.drawCockpitFrame(W, H, state.ac, palette, state.world.time, weather.rain > 0.3);
     renderer.drawSpeedLines(W, H, state.ac.speedKmh);
+    // red damage vignette while the hit flash is active
+    if (state.ac.damageFlash > 0) {
+      const a = Math.min(1, state.ac.damageFlash) * 0.35;
+      const dg = ctx.createLinearGradient(0, 0, 0, H * 0.25);
+      dg.addColorStop(0, `rgba(255,60,70,${a})`);
+      dg.addColorStop(1, 'rgba(255,60,70,0)');
+      ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H * 0.25);
+    }
     hud.draw(ctx, W, H, {
       aircraft: state.ac, world: state.world, mission: state.mission,
       score: state.score, combo: state.combo, timeLeft: state.timeLeft,

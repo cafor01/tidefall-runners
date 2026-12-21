@@ -73,8 +73,8 @@ export class Hud {
     ctx.fillRect(W - 80, H / 2 - 20, 58 * aircraft.throttle, 8);
 
     // ---- bottom-left: tide ring + cargo/hull ----
-    const bx = 14, by = H - 118;
-    panel(ctx, bx, by, 210, 104);
+    const bx = 14, by = H - 118, bw = 268;
+    panel(ctx, bx, by, bw, 104);
     const cx = bx + 34, cy = by + 34, rr = 22;
     const frac = clamp(timeLeft / mission.tidePeriod, 0, 1);
     ctx.lineWidth = 5;
@@ -90,9 +90,9 @@ export class Hud {
     ctx.fillStyle = '#ffffff'; ctx.font = '11px monospace';
     ctx.fillText(`CARGO ${mission.cargoKg}kg  DELIV ${state.deliveries}/${mission.deliveries}`, bx + 66, by + 34);
     // hull bar
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(bx + 10, by + 58, 190, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(bx + 10, by + 58, 248, 8);
     ctx.fillStyle = aircraft.hull > 40 ? '#7ec850' : '#ff5e62';
-    ctx.fillRect(bx + 10, by + 58, 190 * (aircraft.hull / 100), 8);
+    ctx.fillRect(bx + 10, by + 58, 248 * (aircraft.hull / 100), 8);
     ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '10px monospace';
     ctx.fillText(`HULL ${Math.round(aircraft.hull)}%   FUEL ${Math.round(aircraft.fuel)}%`, bx + 10, by + 82);
     ctx.fillText(`SCORE ${score}${combo > 1 ? `  x${combo}` : ''}`, bx + 10, by + 96);
@@ -102,10 +102,13 @@ export class Hud {
       const p = projectToScreen(camera, nextRing.x, nextRing.y, nextRing.z, W, H);
       if (p) {
         const dist = Math.hypot(nextRing.x - aircraft.pos.x, nextRing.y - aircraft.pos.y, nextRing.z - aircraft.pos.z);
+        const rr = nextRing.radius * (p.scale ?? 10);
         ctx.strokeStyle = '#ffd27f'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.stroke();
+        // small chevron above the ring's top edge (keeps the plane/ring opening clear)
+        const cy = p.y - rr * 0.95 - 8;
+        ctx.beginPath(); ctx.moveTo(p.x - 6, cy - 6); ctx.lineTo(p.x, cy); ctx.lineTo(p.x + 6, cy - 6); ctx.stroke();
         ctx.fillStyle = '#ffd27f'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
-        ctx.fillText(`${Math.round(dist)}m`, p.x, p.y - 18);
+        ctx.fillText(`${Math.round(dist)}m`, p.x, cy - 14);
       }
     }
 
@@ -121,13 +124,14 @@ export class Hud {
       ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
       ctx.fillText(`LOW FUEL ${Math.round(aircraft.fuel)}%`, W / 2, H * 0.38);
     }
-    // vertical speed indicator (right of altitude tape)
+    // vertical speed chip below the altitude tape (fully clear of the ALT panel)
     const vs = aircraft.vel.y;
+    panel(ctx, 14, H / 2 + 118, 140, 36);
     ctx.fillStyle = '#9fd8ef'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
-    ctx.fillText('V/S', 96, H / 2 - 92);
+    ctx.fillText('V/S', 22, H / 2 + 136);
     ctx.fillStyle = vs >= 0 ? '#7ec850' : '#ff5e62';
-    ctx.font = 'bold 14px monospace';
-    ctx.fillText(`${vs >= 0 ? '+' : ''}${Math.round(vs * 60)} m/min`, 96, H / 2 - 72);
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(`${vs >= 0 ? '+' : ''}${Math.round(vs * 60)} m/min`, 48, H / 2 + 136);
     ctx.restore();
   }
 }
@@ -169,7 +173,7 @@ function projectToScreen(cam, wx, wy, wz, W, H) {
     sx = W / 2 + ox * cr - oy * sr;
     syy = H / 2 + ox * sr + oy * cr;
   }
-  return { x: sx, y: syy };
+  return { x: sx, y: syy, scale: f };
 }
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }

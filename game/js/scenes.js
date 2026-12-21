@@ -21,7 +21,7 @@ export function setupScene(scene, seed, missions, aircraftList) {
     case 'cover':
       return {
         missionIndex: 0, aircraftIndex: 1, cameraMode: 'chase', seed,
-        pos: { x: 0, y: 7, z: 60 }, yaw: 0, pitch: 0.02, roll: -0.12, speedKmh: 210, throttle: 0.7,
+        pos: { x: 0, y: 7, z: 60 }, yaw: 0, pitch: 0.02, roll: -0.12, speedKmh: 320, throttle: 1.0,
         ringsAhead: 3, sprayPower: 2.2, tideFrac: 0.55,
       };
 
@@ -29,7 +29,7 @@ export function setupScene(scene, seed, missions, aircraftList) {
       return {
         missionIndex: 3, aircraftIndex: 1, cameraMode: 'cockpit', seed,
         pos: { x: 0, y: 9, z: 80 }, yaw: 0, pitch: 0.05, roll: 0.18, speedKmh: 240, throttle: 0.85,
-        waveAhead: true, tideFrac: 0.8, rain: true,
+        ringsAhead: 3, tideFrac: 0.8, rain: true,
       };
     case 'landing':
       return {
@@ -40,7 +40,7 @@ export function setupScene(scene, seed, missions, aircraftList) {
     case 'map':
       return {
         missionIndex: 4, aircraftIndex: 0, cameraMode: 'map', seed,
-        pos: { x: 0, y: 12, z: 140 }, yaw: 0, pitch: 0.55, roll: 0, speedKmh: 180, throttle: 0.6,
+        pos: { x: 0, y: 12, z: 140 }, yaw: 0, pitch: 0.55, roll: 0, speedKmh: 140, throttle: 0.35,
         markers: true, tideFrac: 0.45,
       };
     default:
@@ -49,14 +49,15 @@ export function setupScene(scene, seed, missions, aircraftList) {
 }
 
 /** Place beacon rings along +z ahead of the aircraft for cover/cockpit shots. */
-export function seedRingsForScene(world, count, startZ, rng) {
-  // first ring centred on the flight path so it reads as the target straight ahead
+export function seedRingsForScene(world, count, startZ, rng, opts = {}) {
+  const { firstDz = 26, firstY = 5.0, firstR = 11.0, step = 80, restY = 8.5, restR = 7 } = opts;
+  // first ring centred on the flight path so it frames the aircraft, the rest recede ahead
   for (let i = 0; i < count; i++) {
     world.rings.push({
-      x: i === 0 ? 0 : (rng() * 2 - 1) * 18,
-      y: i === 0 ? 9 : 7 + rng() * 12,
-      z: startZ + (i === 0 ? 55 : 90 + (i - 1) * 130),
-      radius: 7, passed: false,
+      x: i === 0 ? 0 : (rng() * 2 - 1) * 14,
+      y: i === 0 ? firstY : restY + rng() * 4,
+      z: startZ + (i === 0 ? firstDz : firstDz + i * step),
+      radius: i === 0 ? firstR : restR, passed: false,
     });
   }
 }
@@ -67,10 +68,10 @@ export function seedMapScenery(world, rng) {
     const n = 2 + Math.floor(rng() * 2);
     for (let i = 0; i < n; i++) {
       world.islands.push({
-        x: sign * (150 + rng() * 260),
-        z: 120 + rng() * 700,
-        w: 160 + rng() * 240,
-        h: 26 + rng() * 46,
+        x: sign * (55 + rng() * 45),
+        z: 150 + rng() * 110,
+        w: 150 + rng() * 150,
+        h: 90 + rng() * 90,
         layer: rng(),
         mapLand: true,
       });

@@ -19,8 +19,9 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
-      const action = ACTION_MAP[e.code];
-      if (action && this.onAction) this.onAction(action, e);
+      // dispatch every non-repeat key: mapped actions plus raw codes (Enter/arrows on title/result)
+      const action = ACTION_MAP[e.code] || '';
+      if (this.onAction) this.onAction(action, e);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
